@@ -1,5 +1,5 @@
 {
-  "generado": "2026-10-15T20:20:57Z",
+  "generado": "2026-11-30T12:19:50Z",
   "aviso": "Generado por bin/burburito. No editar a mano: la fuente de verdad es el burburito.json de al lado.",
   "proyecto": {
     "id": 27,
@@ -7,6 +7,36 @@
     "nombre": "Yeelight Quota Guard, la integración HACS que reinicia las Yeelight antes del bloqueo de los 49,7 días"
   },
   "codigos": {
+    "guardia/accionar-dispositivo/conflicto-estado": {
+      "codigo": "027-001-080-064",
+      "severidad": "aviso",
+      "actuar": true,
+      "titulo": "Tras el reinicio no se pudo devolver el encendido"
+    },
+    "guardia/accionar-dispositivo/dispositivo-mudo": {
+      "codigo": "027-001-080-120",
+      "severidad": "aviso",
+      "actuar": true,
+      "titulo": "La bombilla no ha aceptado el reinicio"
+    },
+    "guardia/vigilar/credencial-invalida": {
+      "codigo": "027-001-145-041",
+      "severidad": "aviso",
+      "actuar": true,
+      "titulo": "La bombilla no contesta con su token"
+    },
+    "guardia/vigilar/falta-config": {
+      "codigo": "027-001-145-100",
+      "severidad": "aviso",
+      "actuar": true,
+      "titulo": "Bombillas atascadas sin token"
+    },
+    "guardia/vigilar/firmware-colgado": {
+      "codigo": "027-001-145-123",
+      "severidad": "error",
+      "actuar": true,
+      "titulo": "La bombilla no se ha reiniciado"
+    },
     "configuracion/verificar-identidad/sin-conexion": {
       "codigo": "027-002-003-001",
       "severidad": "error",
@@ -78,36 +108,6 @@
       "severidad": "aviso",
       "actuar": true,
       "titulo": "La bombilla no contesta"
-    },
-    "guardia/accionar-dispositivo/conflicto-estado": {
-      "codigo": "027-001-080-064",
-      "severidad": "aviso",
-      "actuar": true,
-      "titulo": "Tras el reinicio no se pudo devolver el encendido"
-    },
-    "guardia/accionar-dispositivo/dispositivo-mudo": {
-      "codigo": "027-001-080-120",
-      "severidad": "aviso",
-      "actuar": true,
-      "titulo": "La bombilla no ha aceptado el reinicio"
-    },
-    "guardia/vigilar/credencial-invalida": {
-      "codigo": "027-001-145-041",
-      "severidad": "aviso",
-      "actuar": true,
-      "titulo": "La bombilla rechaza su token"
-    },
-    "guardia/vigilar/falta-config": {
-      "codigo": "027-001-145-100",
-      "severidad": "aviso",
-      "actuar": true,
-      "titulo": "Bombillas atascadas sin token"
-    },
-    "guardia/vigilar/firmware-colgado": {
-      "codigo": "027-001-145-123",
-      "severidad": "error",
-      "actuar": true,
-      "titulo": "La bombilla no se ha reiniciado"
     }
   },
   "frases": {
