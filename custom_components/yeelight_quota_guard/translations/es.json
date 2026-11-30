@@ -204,8 +204,8 @@
       "description": "Home Assistant no consigue arrancar estas bombillas y pide quitarles la corriente: {bulbs}.\n\nSuele ser el bloqueo de firmware de los 49,7 días. El guardián puede reiniciarlas desde aquí, pero no tiene su token. Añádelo en Ajustes → Dispositivos y servicios → Yeelight Quota Guard → Configurar.\n\n¿Tienes que hacer algo? Sí.\n\n{joke}\nCódigo burburito: {code}"
     },
     "token_rejected": {
-      "title": "{bulb} ya no acepta su token",
-      "description": "{bulb} contesta en la red, pero rechaza el token que tiene el guardián. Pasa cuando una bombilla se restablece o se vuelve a añadir en la app. Vuelve a traer los tokens desde las opciones de la integración.\n\n¿Tienes que hacer algo? Sí; si no, esta bombilla no se reiniciará.\n\n{joke}\nCódigo burburito: {code}"
+      "title": "{bulb} no contesta con su token",
+      "description": "{bulb} contesta al saludo del guardián, pero no a sus órdenes cifradas durante tres horas, con su luz estable en Home Assistant. O ha cambiado su token (si se restableció o se volvió a añadir en la app: vuelve a traer los tokens desde las opciones de la integración), o su WiFi va tan justa que no le llegan las órdenes (acércala a un punto de acceso o descarga el canal de 2,4 GHz).\n\n¿Tienes que hacer algo? Sí; si no, esta bombilla no se reiniciará.\n\n{joke}\nCódigo burburito: {code}"
     },
     "restart_failed": {
       "title": "{bulb} no se ha reiniciado",

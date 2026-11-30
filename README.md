@@ -140,7 +140,9 @@ and with its *Burburito code*:
 
 - *Yeelight bulbs stuck with no token* — Home Assistant shows the quota-lock symptom on bulbs
   the guard has no token for.
-- *A bulb no longer accepts its token* — it was reset or added again in the app.
+- *A bulb does not answer with its token* — for three hours with its light steady in Home Assistant:
+  either it was reset or added again in the app, or its Wi-Fi is too weak for the requests to arrive.
+  While the light keeps dropping, it is taken as Wi-Fi and not reported.
 - *A bulb did not restart* — it accepted the order but did not come back with a fresh uptime.
 
 ### 🩹 Troubleshooting
@@ -297,7 +299,9 @@ actuar y con su *Código burburito*:
 
 - *Bombillas Yeelight atascadas y sin token*: Home Assistant muestra el síntoma del bloqueo en
   bombillas de las que el guardián no tiene token.
-- *Una bombilla ya no acepta su token*: se restableció o se volvió a añadir en la app.
+- *Una bombilla no contesta con su token*: durante tres horas con su luz estable en Home Assistant:
+  o se restableció o se volvió a añadir en la app, o su WiFi va tan justa que no le llegan las órdenes.
+  Mientras la luz se siga cayendo, se toma por la WiFi y no se avisa.
 - *Una bombilla no se ha reiniciado*: aceptó la orden, pero no volvió con el contador a cero.
 
 ### 🩹 Solución de problemas

@@ -34,7 +34,7 @@ from .const import (
     OPT_WINDOW_START,
     RESTART_POLL_SECONDS,
     RESTART_WAIT,
-    TOKEN_FAILURES_BEFORE_ISSUE,
+    TOKEN_REJECTED_AFTER,
     YEELIGHT_DOMAIN,
 )
 from .guard import (
@@ -75,7 +75,14 @@ class BulbState:
     model: str | None = None
     powered_on: datetime | None = None
     checked: datetime | None = None
+    previous_check: datetime | None = None
     token_failures: int = 0
+    # First failure with the core light unchanged since; cleared by any change.
+    token_failing_since: datetime | None = None
+    # miIO.info decrypted on the last poll: the token is this bulb's.
+    token_ok: bool = False
+    # The last poll got the hello but not the request: wrong token or weak Wi-Fi.
+    token_suspect: bool = False
     unavailable_polls: int = 0
     stuck: bool = False
     stuck_polls: int = 0
@@ -229,31 +236,46 @@ class GuardCoordinator(DataUpdateCoordinator[dict[int, BulbState]]):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     async def _poll(self, state: BulbState, token: str, now: datetime) -> None:
-        state.checked = now
+        state.previous_check, state.checked = state.checked, now
+        state.token_suspect = False
+        state.token_ok = False
         if not state.host:
             state.reachable = False
+            state.token_failing_since = None
             return
         device = MiioDevice(state.host, token, state.did)
         try:
             info = await device.info()
-            power = await device.power()
         except MiioTokenError:
+            # Counted in _watch_core, which can tell it from Wi-Fi.
             state.reachable = False
-            state.token_failures += 1
+            state.token_suspect = True
             return
         except MiioWrongDevice as err:
             # The address now belongs to something else; the core Yeelight
             # integration updates it when it finds the bulb again.
             _LOGGER.debug("%s: %s", state.name, err)
             state.reachable = False
+            state.token_failing_since = None
             return
         except MiioError as err:
-            # Off at the wall switch, or Wi-Fi: not our business.
+            # Off at the wall switch, or Wi-Fi: not our business. Not even the hello
+            # came back, so the time spent failing with the token starts again.
             _LOGGER.debug("%s did not answer: %s", state.name, err)
+            state.reachable = False
+            state.token_failing_since = None
+            return
+        state.token_ok = True
+        state.token_failures = 0
+        state.token_failing_since = None
+        try:
+            power = await device.power()
+        except MiioError as err:
+            # miIO.info decrypted, so the token is right: a lost request is the link.
+            _LOGGER.debug("%s did not answer the power request: %s", state.name, err)
             state.reachable = False
             return
         state.reachable = True
-        state.token_failures = 0
         state.power = power
         state.firmware = info.get("fw_ver")
         state.model = info.get("model")
@@ -273,6 +295,18 @@ class GuardCoordinator(DataUpdateCoordinator[dict[int, BulbState]]):
         bulb answers us over miIO, counted in polls so a Wi-Fi blip is not one.
         """
         state.stuck = bool(link and link.stuck)
+        if state.token_suspect:
+            # The core light dropping or coming back since the last poll means the
+            # link, not the token: on 30-11-2026 a bulb at -70 dBm on a crowded
+            # channel lost every encrypted request while still on the network.
+            # A light that stays unavailable is not a link coming and going: a
+            # reset bulb with LAN control off looks like that, and must be told.
+            if self._core_changed(link, state.previous_check):
+                state.token_failures = 0
+                state.token_failing_since = None
+            else:
+                state.token_failures += 1
+                state.token_failing_since = state.token_failing_since or state.checked
         state.stuck_polls = state.stuck_polls + 1 if state.stuck and state.reachable else 0
         lights = self._core_lights(link)
         if state.reachable and lights and all(self._unavailable(entity_id) for entity_id in lights):
@@ -315,6 +349,19 @@ class GuardCoordinator(DataUpdateCoordinator[dict[int, BulbState]]):
             for e in er.async_entries_for_config_entry(registry, link.entry_id)
             if e.domain == "light" and not e.disabled
         ]
+
+    def _core_changed(self, link: YeelightBulb | None, since: datetime | None) -> bool:
+        """A core light changed state since the bulb's previous poll.
+
+        Someone switching it also counts, so a light switched more often than
+        every three hours is only reported once it is left alone (at night)."""
+        if since is None:
+            since = dt_util.utcnow() - (self.update_interval or timedelta(0))
+        for entity_id in self._core_lights(link):
+            state = self.hass.states.get(entity_id)
+            if state is not None and state.last_changed > since:
+                return True
+        return False
 
     def _unavailable(self, entity_id: str) -> bool:
         state = self.hass.states.get(entity_id)
@@ -551,7 +598,8 @@ class GuardCoordinator(DataUpdateCoordinator[dict[int, BulbState]]):
 
         for did, state in self._states.items():
             issue_id = f"token_rejected_{did}"
-            if state.token_failures >= TOKEN_FAILURES_BEFORE_ISSUE:
+            since = state.token_failing_since
+            if since is not None and state.checked is not None and state.checked - since >= TOKEN_REJECTED_AFTER:
                 self._raise_issue(
                     issue_id,
                     "token_rejected",
@@ -559,7 +607,9 @@ class GuardCoordinator(DataUpdateCoordinator[dict[int, BulbState]]):
                     "guardia/vigilar/credencial-invalida",
                     bulb=state.name,
                 )
-            elif state.token_failures == 0:
+            elif state.token_ok:
+                # Only a bulb that answered with its token clears it: a count back
+                # to zero because of the Wi-Fi, or a restart of Home Assistant, does not.
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     def _issue_restart_failed(self, state: BulbState) -> None:

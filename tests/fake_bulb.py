@@ -63,9 +63,7 @@ class FakeBulb:
     reboots: int = 0
 
     def __post_init__(self) -> None:
-        self._token = bytes.fromhex(self.token)
-        self._key = _md5(self._token)
-        self._iv = _md5(self._key + self._token)
+        self.set_token(self.token)
         self._boot = time.monotonic() - self.life
         self._silent_until = 0.0
         self._transport: asyncio.DatagramTransport | None = None
@@ -85,6 +83,13 @@ class FakeBulb:
             lambda: _Protocol(self), local_addr=(self.host, self.port)
         )
         self._lan_server = await asyncio.start_server(self._lan, self.host, self.lan_port)
+
+    def set_token(self, token: str) -> None:
+        """What a reset and a new pairing in the app do."""
+        self.token = token
+        self._token = bytes.fromhex(token)
+        self._key = _md5(self._token)
+        self._iv = _md5(self._key + self._token)
 
     def stop(self) -> None:
         if self._transport is not None:

@@ -39,9 +39,9 @@
       "causa": "credencial-invalida",
       "severidad": "aviso",
       "actuar": true,
-      "titulo": "La bombilla rechaza su token",
-      "explicacion": "Contesta al saludo miIO pero no a la petición cifrada, tres comprobaciones seguidas: el token guardado ya no es el suyo (se restableció o se volvió a añadir en la app).",
-      "que_hacer": "Volver a traer los tokens desde las opciones de la integración.",
+      "titulo": "La bombilla no contesta con su token",
+      "explicacion": "Contesta al saludo miIO pero no a la petición cifrada durante tres horas con su luz de Home Assistant sin cambiar (si se cae, vuelve o alguien la cambia, la cuenta vuelve a empezar: es la WiFi). O el token guardado ya no es el suyo (se restableció o se volvió a añadir en la app) o su enlace WiFi es tan flojo que se pierden las peticiones (30-11-2026: una bombilla a −70 dBm en un canal de 2,4 GHz al 83 %).",
+      "que_hacer": "Si se restableció, volver a traer los tokens desde las opciones de la integración; si no, mejorar su cobertura o descargar el canal de 2,4 GHz.",
       "origen": "custom_components/yeelight_quota_guard/coordinator.py"
     },
     {

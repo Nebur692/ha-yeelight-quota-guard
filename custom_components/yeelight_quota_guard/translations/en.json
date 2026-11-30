@@ -204,8 +204,8 @@
       "description": "Home Assistant cannot start these bulbs and asks to power cycle them: {bulbs}.\n\nThat is usually the 49.7-day firmware lock. The guard can restart them from here, but it has no token for them. Add one in Settings → Devices & services → Yeelight Quota Guard → Configure.\n\nDo you need to act? Yes.\n\n{joke}\nBurburito code: {code}"
     },
     "token_rejected": {
-      "title": "{bulb} no longer accepts its token",
-      "description": "{bulb} answers on the network but rejects the token the guard has. That happens when a bulb is reset or added again in the app. Fetch the tokens again from the integration's options.\n\nDo you need to act? Yes, or this bulb will not be restarted.\n\n{joke}\nBurburito code: {code}"
+      "title": "{bulb} does not answer with its token",
+      "description": "{bulb} answers the guard's hello but not its encrypted requests for three hours while its light stays steady in Home Assistant. Either its token changed (the bulb was reset or added again in the app: fetch the tokens again from the integration's options) or its Wi-Fi is too weak for the requests to arrive (move it closer to an access point or free up a crowded 2.4 GHz channel).\n\nDo you need to act? Yes, or this bulb will not be restarted.\n\n{joke}\nBurburito code: {code}"
     },
     "restart_failed": {
       "title": "{bulb} did not restart",

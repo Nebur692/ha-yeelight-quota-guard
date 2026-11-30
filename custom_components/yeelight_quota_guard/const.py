@@ -42,7 +42,11 @@ YEELIGHT_STUCK_REASON: Final = "power cycling"
 # How long a restarted bulb gets to come back before we call it failed.
 RESTART_WAIT: Final = timedelta(seconds=90)
 RESTART_POLL_SECONDS: Final = 5.0
-# A token that fails this many polls in a row is reported; one miss is Wi-Fi.
-TOKEN_FAILURES_BEFORE_ISSUE: Final = 3
+# A token is reported once it has failed for this long with the core light steady.
+# A bulb on a weak link answers the small hello but loses the encrypted
+# request, which looks like a wrong token. Time, not a count of polls: on
+# 30-11-2026 a bulb on a crowded channel stayed steady 93 minutes between drops,
+# and the poll interval can be as short as 5 minutes.
+TOKEN_REJECTED_AFTER: Final = timedelta(hours=3)
 
 EVENT_RESTARTED: Final = f"{DOMAIN}_restarted"

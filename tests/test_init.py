@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from datetime import timedelta
+from functools import partial
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -19,6 +20,7 @@ from pytest_homeassistant_custom_component.common import async_capture_events
 from custom_components.yeelight_quota_guard import coordinator as coordinator_module
 from custom_components.yeelight_quota_guard.const import DOMAIN, EVENT_RESTARTED
 from custom_components.yeelight_quota_guard.diagnostics import async_get_config_entry_diagnostics
+from custom_components.yeelight_quota_guard.miio import MiioDevice
 
 from .conftest import DAY, LIMIT, TOKEN_A, TOKEN_B, add_yeelight, guard_entry
 
@@ -170,18 +172,108 @@ async def test_the_core_entry_is_reloaded_after_a_repair(hass: HomeAssistant, bu
     reload.assert_awaited_once_with(stuck.entry_id)
 
 
-async def test_a_rejected_token_is_reported_after_three_polls(hass: HomeAssistant, bulbs) -> None:
+@pytest.fixture
+def quick_wrong_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A wrong token is only seen as unanswered requests: wait tenths, not seconds."""
+    monkeypatch.setattr(coordinator_module, "MiioDevice", partial(MiioDevice, timeout=0.5))
+
+
+def _failing_for(entry, did: int, hours: float) -> None:
+    """Pretend the failures started that long ago: the clock cannot be frozen
+    here, the miIO timeouts need it running."""
+    state = entry.runtime_data._states[did]  # noqa: SLF001
+    assert state.token_failing_since is not None
+    state.token_failing_since -= timedelta(hours=hours)
+
+
+@pytest.mark.usefixtures("quick_wrong_token")
+async def test_a_rejected_token_is_reported_after_three_hours(hass: HomeAssistant, bulbs) -> None:
     await bulbs(host="127.0.0.2", did=10, token=TOKEN_A, life=DAY)
     add_yeelight(hass, 10, "127.0.0.2", "Mesilla")
     entry = guard_entry(hass, {10: TOKEN_B})
     await _setup(hass, entry)
     registry = ir.async_get(hass)
+    _failing_for(entry, 10, 2.9)
     await _refresh(hass, entry)
-    assert registry.async_get_issue(DOMAIN, "token_rejected_10") is None  # two misses can be Wi-Fi
+    assert registry.async_get_issue(DOMAIN, "token_rejected_10") is None  # under three hours can be Wi-Fi
+    _failing_for(entry, 10, 0.1)
     await _refresh(hass, entry)
     issue = registry.async_get_issue(DOMAIN, "token_rejected_10")
     assert issue is not None
     assert issue.translation_placeholders["code"] == "027-001-145-041"
+
+
+@pytest.mark.usefixtures("quick_wrong_token")
+async def test_a_rejected_token_with_a_steady_core_light_is_reported(hass: HomeAssistant, bulbs) -> None:
+    await bulbs(host="127.0.0.2", did=10, token=TOKEN_A, life=DAY)
+    yeelight = add_yeelight(hass, 10, "127.0.0.2", "Mesilla")
+    light = _core_light(hass, yeelight, "off")
+    hass.states.async_set(light, "on", timestamp=time.time() - 20 * 60)  # steady for 20 min
+    entry = guard_entry(hass, {10: TOKEN_B})
+    await _setup(hass, entry)
+    _failing_for(entry, 10, 3)
+    await _refresh(hass, entry)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "token_rejected_10") is not None
+
+
+@pytest.mark.usefixtures("quick_wrong_token")
+async def test_a_core_light_that_keeps_dropping_is_wifi_not_a_token(hass: HomeAssistant, bulbs) -> None:
+    """30-11-2026: a bulb at -70 dBm on a crowded channel lost every encrypted
+    request while its core light came and went, steady at most 93 minutes in
+    between; its token was fine."""
+    await bulbs(host="127.0.0.2", did=10, token=TOKEN_A, life=DAY)
+    yeelight = add_yeelight(hass, 10, "127.0.0.2", "Mesilla")
+    light = _core_light(hass, yeelight, "on")
+    hass.states.async_set(light, "off", timestamp=time.time() - 20 * 60)
+    entry = guard_entry(hass, {10: TOKEN_B})
+    await _setup(hass, entry)
+    for drop in range(4):
+        _failing_for(entry, 10, 93 / 60)  # steady 93 minutes...
+        hass.states.async_set(light, "unavailable" if drop % 2 == 0 else "off")  # ...then it drops or comes back
+        await _refresh(hass, entry)
+        await _refresh(hass, entry)  # the next poll starts counting again
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "token_rejected_10") is None
+    hass.states.async_set(light, "on")
+    await _refresh(hass, entry)
+    assert entry.runtime_data._states[10].token_failing_since is None  # noqa: SLF001
+
+
+@pytest.mark.usefixtures("quick_wrong_token")
+async def test_a_core_light_unavailable_for_long_still_reports_the_token(hass: HomeAssistant, bulbs) -> None:
+    """A reset bulb added again with LAN control off: its core light stays
+    unavailable. That is not a link coming and going, and must be told."""
+    await bulbs(host="127.0.0.2", did=10, token=TOKEN_A, life=DAY)
+    yeelight = add_yeelight(hass, 10, "127.0.0.2", "Mesilla")
+    light = _core_light(hass, yeelight, "off")
+    hass.states.async_set(light, "unavailable", timestamp=time.time() - 20 * 60)
+    entry = guard_entry(hass, {10: TOKEN_B})
+    await _setup(hass, entry)
+    _failing_for(entry, 10, 3)
+    await _refresh(hass, entry)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "token_rejected_10") is not None
+
+
+@pytest.mark.usefixtures("quick_wrong_token")
+async def test_a_raised_token_issue_is_only_cleared_by_an_answer(hass: HomeAssistant, bulbs) -> None:
+    bulb = await bulbs(host="127.0.0.2", did=10, token=TOKEN_A, life=DAY)
+    yeelight = add_yeelight(hass, 10, "127.0.0.2", "Mesilla")
+    light = _core_light(hass, yeelight, "off")
+    hass.states.async_set(light, "on", timestamp=time.time() - 20 * 60)
+    entry = guard_entry(hass, {10: TOKEN_B})
+    await _setup(hass, entry)
+    _failing_for(entry, 10, 3)
+    await _refresh(hass, entry)
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, "token_rejected_10") is not None
+
+    hass.states.async_set(light, "off")  # switched from Home Assistant: no token involved
+    await _refresh(hass, entry)
+    assert entry.runtime_data._states[10].token_failing_since is None  # noqa: SLF001
+    assert registry.async_get_issue(DOMAIN, "token_rejected_10") is not None
+
+    bulb.set_token(TOKEN_B)  # paired again in the app: the guard's token is right now
+    await _refresh(hass, entry)
+    assert registry.async_get_issue(DOMAIN, "token_rejected_10") is None
 
 
 async def test_another_device_at_the_address_is_never_restarted(hass: HomeAssistant, bulbs) -> None:
